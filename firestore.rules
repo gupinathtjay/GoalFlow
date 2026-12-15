@@ -1,0 +1,572 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateString(s) {
+      return s is string && s.size() == 10 && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTrackingType(t) {
+      return t in ['BOOLEAN', 'DURATION', 'QUANTITY', 'NUMERIC', 'PERCENTAGE', 'CHECKLIST'];
+    }
+
+    function isValidPriority(p) {
+      return p in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    // 1. User Profile
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 160 &&
+             (!('photoLocalUri' in data) || (data.photoLocalUri is string && data.photoLocalUri.size() <= 500));
+    }
+
+    // 2. User Settings
+    function isValidUserSettings(data, userId) {
+      return data.userId == userId &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.timezoneId is string && data.timezoneId.size() >= 1 && data.timezoneId.size() <= 64 &&
+             data.onboardingCompleted is bool &&
+             data.defaultDashboardTab is string && data.defaultDashboardTab.size() >= 1 && data.defaultDashboardTab.size() <= 32 &&
+             data.restDays is list && data.restDays.size() <= 7 && (data.restDays.size() == 0 || data.restDays[0] is int) &&
+             data.showWeeklySummary is bool &&
+             data.showRecentActivity is bool &&
+             (!('lowDataMode' in data) || data.lowDataMode is bool) &&
+             (!('migrationVersion' in data) || (data.migrationVersion is int && data.migrationVersion >= 0 && data.migrationVersion <= 1000));
+    }
+
+    // 3. Goal / Habit
+    function isValidGoal(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.kind in ['GOAL', 'HABIT'] &&
+             isValidTrackingType(data.trackingType) &&
+             data.dailyTarget is number && data.dailyTarget >= 0 && data.dailyTarget <= 100000 &&
+             (!('weeklyTarget' in data) || (data.weeklyTarget is number && data.weeklyTarget >= 0 && data.weeklyTarget <= 1000000)) &&
+             (!('monthlyTarget' in data) || (data.monthlyTarget is number && data.monthlyTarget >= 0 && data.monthlyTarget <= 1000000)) &&
+             data.unit is string && data.unit.size() <= 40 &&
+             isValidPriority(data.priority) &&
+             data.status in ['ACTIVE', 'ARCHIVED', 'COMPLETED'] &&
+             data.scheduledDays is list && data.scheduledDays.size() <= 7 && (data.scheduledDays.size() == 0 || data.scheduledDays[0] is int) &&
+             data.checklistItems is list && data.checklistItems.size() <= 20 && (data.checklistItems.size() == 0 || data.checklistItems[0] is string) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+             isValidDateString(data.startDate) &&
+             (!('targetDate' in data) || isValidDateString(data.targetDate)) &&
+             (!('starterKey' in data) || (data.starterKey is string && data.starterKey.size() <= 40));
+    }
+
+    // 4. Daily Record
+    function isValidDailyRecord(data, userId) {
+      return data.userId == userId &&
+             isValidDateString(data.date) &&
+             data.goalId is string && data.goalId.size() >= 1 && data.goalId.size() <= 128 &&
+             data.goalTitleSnapshot is string && data.goalTitleSnapshot.size() >= 1 && data.goalTitleSnapshot.size() <= 120 &&
+             isValidTrackingType(data.trackingType) &&
+             data.targetValue is number && data.targetValue >= 0 && data.targetValue <= 1000000 &&
+             data.actualValue is number && data.actualValue >= 0 && data.actualValue <= 1000000 &&
+             data.completed is bool &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.practiceTags is list && data.practiceTags.size() <= 10 && (data.practiceTags.size() == 0 || data.practiceTags[0] is string) &&
+             data.checklistDoneIndices is list && data.checklistDoneIndices.size() <= 20 && (data.checklistDoneIndices.size() == 0 || data.checklistDoneIndices[0] is int);
+    }
+
+    // 5. Task
+    function isValidTask(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.description is string && data.description.size() <= 1000 &&
+             isValidDateString(data.dueDate) &&
+             isValidPriority(data.priority) &&
+             (!('goalId' in data) || (data.goalId is string && data.goalId.size() <= 128)) &&
+             data.completed is bool;
+    }
+
+    // 6. Yearly Plan
+    function isValidYearlyPlan(data, userId) {
+      return data.userId == userId &&
+             data.year is int && data.year >= 1970 && data.year <= 2100 &&
+             data.focusTheme is string && data.focusTheme.size() <= 160 &&
+             data.targetGoalsCount is int && data.targetGoalsCount >= 0 && data.targetGoalsCount <= 1000 &&
+             data.notes is string && data.notes.size() <= 2000;
+    }
+
+    // 7. Weekly Plan
+    function isValidWeeklyPlan(data, userId) {
+      return data.userId == userId &&
+             data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16 &&
+             data.reflection is string && data.reflection.size() <= 2000 &&
+             data.focusGoalIds is list && data.focusGoalIds.size() <= 30 && (data.focusGoalIds.size() == 0 || data.focusGoalIds[0] is string);
+    }
+
+    // 8. Notification / Reminder
+    function isValidReminder(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() <= 240 &&
+             (!('goalId' in data) || (data.goalId is string && data.goalId.size() <= 128)) &&
+             (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128)) &&
+             data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+             data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+             data.daysOfWeek is list && data.daysOfWeek.size() <= 7 && (data.daysOfWeek.size() == 0 || data.daysOfWeek[0] is int) &&
+             data.enabled is bool;
+    }
+
+    // 9. Universal Activity Studio Category
+    function isValidActivityCategory(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.dailyTargetSeconds is int && data.dailyTargetSeconds >= 0 && data.dailyTargetSeconds <= 86400 &&
+             (!('weeklyTargetSeconds' in data) || (data.weeklyTargetSeconds is int && data.weeklyTargetSeconds >= 0 && data.weeklyTargetSeconds <= 604800)) &&
+             (!('monthlyTargetSeconds' in data) || (data.monthlyTargetSeconds is int && data.monthlyTargetSeconds >= 0 && data.monthlyTargetSeconds <= 2678400)) &&
+             isValidDateString(data.startDate) &&
+             (!('endDate' in data) || isValidDateString(data.endDate)) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+             data.status in ['ACTIVE', 'ARCHIVED'] &&
+             (!('linkedGoalId' in data) || (data.linkedGoalId is string && data.linkedGoalId.size() <= 128)) &&
+             (!('starterKey' in data) || (data.starterKey is string && data.starterKey.size() <= 40));
+    }
+
+    // 10. Nested Sub-Activity
+    function isValidSubActivity(data, userId, categoryId) {
+      return data.userId == userId &&
+             data.categoryId == categoryId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.targetSeconds is int && data.targetSeconds >= 0 && data.targetSeconds <= 86400 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+             data.status in ['ACTIVE', 'ARCHIVED'];
+    }
+
+    // 11. Exclusive Cross-Device Active Timer Session
+    function isValidActiveTimerSession(data, userId) {
+      return data.userId == userId &&
+             data.state in ['IDLE', 'RUNNING', 'PAUSED', 'COMPLETED', 'CANCELLED'] &&
+             data.categoryId is string && data.categoryId.size() <= 128 &&
+             data.categoryNameSnapshot is string && data.categoryNameSnapshot.size() <= 80 &&
+             (!('subActivityId' in data) || (data.subActivityId is string && data.subActivityId.size() <= 128)) &&
+             (!('subActivityNameSnapshot' in data) || (data.subActivityNameSnapshot is string && data.subActivityNameSnapshot.size() <= 80)) &&
+             data.targetSeconds is int && data.targetSeconds >= 0 && data.targetSeconds <= 86400 &&
+             data.startedAtMillis is int && data.startedAtMillis >= 0 &&
+             data.lastResumedAtMillis is int && data.lastResumedAtMillis >= 0 &&
+             data.accumulatedSeconds is int && data.accumulatedSeconds >= 0 && data.accumulatedSeconds <= 604800 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.revision is int && data.revision >= 0 &&
+             data.updatedByDevice is string && data.updatedByDevice.size() >= 1 && data.updatedByDevice.size() <= 40;
+    }
+
+    // 12. Activity Session History
+    function isValidActivitySession(data, userId) {
+      return data.userId == userId &&
+             isValidDateString(data.date) &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             data.categoryNameSnapshot is string && data.categoryNameSnapshot.size() >= 1 && data.categoryNameSnapshot.size() <= 80 &&
+             (!('subActivityId' in data) || (data.subActivityId is string && data.subActivityId.size() <= 128)) &&
+             (!('subActivityNameSnapshot' in data) || (data.subActivityNameSnapshot is string && data.subActivityNameSnapshot.size() <= 80)) &&
+             data.startMillis is int && data.startMillis >= 0 &&
+             data.endMillis is int && data.endMillis >= data.startMillis &&
+             data.actualSeconds is int && data.actualSeconds >= 0 && data.actualSeconds <= 604800 &&
+             data.targetSeconds is int && data.targetSeconds >= 0 && data.targetSeconds <= 86400 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.status in ['COMPLETED', 'CANCELLED'] &&
+             data.manualEntry is bool;
+    }
+
+    // 13. Activity Target History
+    function isValidActivityTarget(data, userId) {
+      return data.userId == userId &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             isValidDateString(data.effectiveFromDate) &&
+             data.dailyTargetSeconds is int && data.dailyTargetSeconds >= 0 && data.dailyTargetSeconds <= 86400 &&
+             (!('weeklyTargetSeconds' in data) || (data.weeklyTargetSeconds is int && data.weeklyTargetSeconds >= 0 && data.weeklyTargetSeconds <= 604800)) &&
+             (!('monthlyTargetSeconds' in data) || (data.monthlyTargetSeconds is int && data.monthlyTargetSeconds >= 0 && data.monthlyTargetSeconds <= 2678400));
+    }
+
+    // 14. Customizable Navigation Preferences
+    function isValidNavigationPreferences(data, userId) {
+      return data.userId == userId &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 12 &&
+             data.favoriteCategoryIds is list && data.favoriteCategoryIds.size() <= 20 &&
+             data.version is int && data.version >= 1;
+    }
+
+    // 15. Incremental Summaries
+    function isValidDailySummaryDoc(data, userId) {
+      return data.userId == userId &&
+             isValidDateString(data.date) &&
+             data.totalFocusedSeconds is int && data.totalFocusedSeconds >= 0 &&
+             data.completedSessionsCount is int && data.completedSessionsCount >= 0 &&
+             data.goalsCompleted is int && data.goalsCompleted >= 0 &&
+             data.goalsPlanned is int && data.goalsPlanned >= 0 &&
+             data.completionPercent is number && data.completionPercent >= 0 && data.completionPercent <= 100 &&
+             data.perfectDay is bool &&
+             data.categorySeconds is map;
+    }
+
+    function isValidWeeklySummaryDoc(data, userId) {
+      return data.userId == userId &&
+             data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16 &&
+             data.totalFocusedSeconds is int && data.totalFocusedSeconds >= 0 &&
+             data.completedSessionsCount is int && data.completedSessionsCount >= 0 &&
+             data.consistencyPercent is number && data.consistencyPercent >= 0 && data.consistencyPercent <= 100 &&
+             data.activeDaysCount is int && data.activeDaysCount >= 0 && data.activeDaysCount <= 7;
+    }
+
+    function isValidMonthlySummaryDoc(data, userId) {
+      return data.userId == userId &&
+             data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$') &&
+             data.totalFocusedSeconds is int && data.totalFocusedSeconds >= 0 &&
+             data.completedSessionsCount is int && data.completedSessionsCount >= 0 &&
+             data.consistencyPercent is number && data.consistencyPercent >= 0 && data.consistencyPercent <= 100 &&
+             data.perfectDaysCount is int && data.perfectDaysCount >= 0 && data.perfectDaysCount <= 31;
+    }
+
+    // Collection Match Blocks
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoLocalUri', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoLocalUri', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingId) &&
+                         incoming().keys().hasAll(['userId', 'themeMode', 'timezoneId', 'onboardingCompleted', 'defaultDashboardTab', 'restDays', 'showWeeklySummary', 'showRecentActivity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'themeMode', 'timezoneId', 'onboardingCompleted', 'defaultDashboardTab', 'restDays', 'showWeeklySummary', 'showRecentActivity', 'lowDataMode', 'migrationVersion', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidUserSettings(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(settingId) &&
+                         isValidUserSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['themeMode', 'timezoneId', 'onboardingCompleted', 'defaultDashboardTab', 'restDays', 'showWeeklySummary', 'showRecentActivity', 'lowDataMode', 'migrationVersion', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(goalId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'description', 'category', 'iconName', 'colorHex', 'kind', 'trackingType', 'dailyTarget', 'unit', 'priority', 'status', 'scheduledDays', 'checklistItems', 'sortOrder', 'startDate', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'category', 'iconName', 'colorHex', 'kind', 'trackingType', 'dailyTarget', 'weeklyTarget', 'monthlyTarget', 'unit', 'priority', 'status', 'scheduledDays', 'checklistItems', 'sortOrder', 'startDate', 'targetDate', 'starterKey', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidGoal(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(goalId) &&
+                         isValidGoal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'iconName', 'colorHex', 'kind', 'trackingType', 'dailyTarget', 'weeklyTarget', 'monthlyTarget', 'unit', 'priority', 'status', 'scheduledDays', 'checklistItems', 'sortOrder', 'startDate', 'targetDate', 'starterKey', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /dailyRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'goalId', 'goalTitleSnapshot', 'trackingType', 'targetValue', 'actualValue', 'completed', 'notes', 'practiceTags', 'checklistDoneIndices', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'goalId', 'goalTitleSnapshot', 'trackingType', 'targetValue', 'actualValue', 'completed', 'notes', 'practiceTags', 'checklistDoneIndices', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidDailyRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(recordId) &&
+                         isValidDailyRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'goalId', 'goalTitleSnapshot', 'trackingType', 'targetValue', 'actualValue', 'completed', 'notes', 'practiceTags', 'checklistDoneIndices', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'description', 'dueDate', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'dueDate', 'priority', 'goalId', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         isValidTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'dueDate', 'priority', 'goalId', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /yearlyPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(planId) &&
+                         incoming().keys().hasAll(['userId', 'year', 'focusTheme', 'targetGoalsCount', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'year', 'focusTheme', 'targetGoalsCount', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidYearlyPlan(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         isValidYearlyPlan(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['year', 'focusTheme', 'targetGoalsCount', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /weeklyPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(planId) &&
+                         incoming().keys().hasAll(['userId', 'weekKey', 'reflection', 'focusGoalIds', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'weekKey', 'reflection', 'focusGoalIds', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidWeeklyPlan(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         isValidWeeklyPlan(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['weekKey', 'reflection', 'focusGoalIds', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notificationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'message', 'hour', 'minute', 'daysOfWeek', 'enabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'message', 'goalId', 'categoryId', 'hour', 'minute', 'daysOfWeek', 'enabled', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidReminder(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(notificationId) &&
+                         isValidReminder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'goalId', 'categoryId', 'hour', 'minute', 'daysOfWeek', 'enabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      match /activityCategories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(categoryId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'description', 'iconName', 'colorHex', 'dailyTargetSeconds', 'startDate', 'sortOrder', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'iconName', 'colorHex', 'dailyTargetSeconds', 'weeklyTargetSeconds', 'monthlyTargetSeconds', 'startDate', 'endDate', 'sortOrder', 'status', 'linkedGoalId', 'starterKey', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidActivityCategory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(categoryId) &&
+                         isValidActivityCategory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'iconName', 'colorHex', 'dailyTargetSeconds', 'weeklyTargetSeconds', 'monthlyTargetSeconds', 'startDate', 'endDate', 'sortOrder', 'status', 'linkedGoalId', 'starterKey', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+
+        match /subActivities/{subActivityId} {
+          allow get: if isOwner(userId) && isValidId(categoryId) && isValidId(subActivityId);
+          allow list: if isOwner(userId) && isValidId(categoryId);
+          allow create: if isOwner(userId) && isValidId(categoryId) && isValidId(subActivityId) &&
+                           incoming().keys().hasAll(['userId', 'categoryId', 'name', 'description', 'iconName', 'colorHex', 'targetSeconds', 'notes', 'sortOrder', 'status', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'categoryId', 'name', 'description', 'iconName', 'colorHex', 'targetSeconds', 'notes', 'sortOrder', 'status', 'createdAt', 'updatedAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           isValidSubActivity(incoming(), userId, categoryId);
+          allow update: if isOwner(userId) && isValidId(categoryId) && isValidId(subActivityId) &&
+                           isValidSubActivity(incoming(), userId, categoryId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().categoryId == existing().categoryId &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'iconName', 'colorHex', 'targetSeconds', 'notes', 'sortOrder', 'status', 'updatedAt']);
+          allow delete: if isOwner(userId) && isValidId(categoryId) && isValidId(subActivityId);
+        }
+      }
+
+      match /activeSession/{docId} {
+        allow get: if isOwner(userId) && docId == 'current';
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && docId == 'current' &&
+                         incoming().keys().hasAll(['userId', 'state', 'categoryId', 'categoryNameSnapshot', 'targetSeconds', 'startedAtMillis', 'lastResumedAtMillis', 'accumulatedSeconds', 'notes', 'revision', 'updatedByDevice', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'state', 'categoryId', 'categoryNameSnapshot', 'subActivityId', 'subActivityNameSnapshot', 'targetSeconds', 'startedAtMillis', 'lastResumedAtMillis', 'accumulatedSeconds', 'notes', 'revision', 'updatedByDevice', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidActiveTimerSession(incoming(), userId);
+        allow update: if isOwner(userId) && docId == 'current' &&
+                         isValidActiveTimerSession(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().revision >= existing().revision &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['state', 'categoryId', 'categoryNameSnapshot', 'subActivityId', 'subActivityNameSnapshot', 'targetSeconds', 'startedAtMillis', 'lastResumedAtMillis', 'accumulatedSeconds', 'notes', 'revision', 'updatedByDevice', 'updatedAt']);
+        allow delete: if isOwner(userId) && docId == 'current';
+      }
+
+      match /activitySessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sessionId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'categoryId', 'categoryNameSnapshot', 'startMillis', 'endMillis', 'actualSeconds', 'targetSeconds', 'notes', 'status', 'manualEntry', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'categoryId', 'categoryNameSnapshot', 'subActivityId', 'subActivityNameSnapshot', 'startMillis', 'endMillis', 'actualSeconds', 'targetSeconds', 'notes', 'status', 'manualEntry', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidActivitySession(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(sessionId) &&
+                         isValidActivitySession(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'categoryId', 'categoryNameSnapshot', 'subActivityId', 'subActivityNameSnapshot', 'startMillis', 'endMillis', 'actualSeconds', 'targetSeconds', 'notes', 'status', 'manualEntry', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /activityTargets/{targetId} {
+        allow get: if isOwner(userId) && isValidId(targetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(targetId) &&
+                         incoming().keys().hasAll(['userId', 'categoryId', 'effectiveFromDate', 'dailyTargetSeconds', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'categoryId', 'effectiveFromDate', 'dailyTargetSeconds', 'weeklyTargetSeconds', 'monthlyTargetSeconds', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidActivityTarget(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(targetId) &&
+                         isValidActivityTarget(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'effectiveFromDate', 'dailyTargetSeconds', 'weeklyTargetSeconds', 'monthlyTargetSeconds', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(targetId);
+      }
+
+      match /navigationPreferences/{preferenceId} {
+        allow get: if isOwner(userId) && isValidId(preferenceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(preferenceId) &&
+                         incoming().keys().hasAll(['userId', 'items', 'favoriteCategoryIds', 'version', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'items', 'favoriteCategoryIds', 'version', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidNavigationPreferences(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(preferenceId) &&
+                         isValidNavigationPreferences(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['items', 'favoriteCategoryIds', 'version', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(preferenceId);
+      }
+
+      match /dailySummaries/{dateId} {
+        allow get: if isOwner(userId) && isValidId(dateId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(dateId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'totalFocusedSeconds', 'completedSessionsCount', 'goalsCompleted', 'goalsPlanned', 'completionPercent', 'perfectDay', 'categorySeconds', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'totalFocusedSeconds', 'completedSessionsCount', 'goalsCompleted', 'goalsPlanned', 'completionPercent', 'perfectDay', 'categorySeconds', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidDailySummaryDoc(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(dateId) &&
+                         isValidDailySummaryDoc(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'totalFocusedSeconds', 'completedSessionsCount', 'goalsCompleted', 'goalsPlanned', 'completionPercent', 'perfectDay', 'categorySeconds', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(dateId);
+      }
+
+      match /weeklySummaries/{weekId} {
+        allow get: if isOwner(userId) && isValidId(weekId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(weekId) &&
+                         incoming().keys().hasAll(['userId', 'weekKey', 'totalFocusedSeconds', 'completedSessionsCount', 'consistencyPercent', 'activeDaysCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'weekKey', 'totalFocusedSeconds', 'completedSessionsCount', 'consistencyPercent', 'activeDaysCount', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidWeeklySummaryDoc(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(weekId) &&
+                         isValidWeeklySummaryDoc(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['weekKey', 'totalFocusedSeconds', 'completedSessionsCount', 'consistencyPercent', 'activeDaysCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(weekId);
+      }
+
+      match /monthlySummaries/{monthId} {
+        allow get: if isOwner(userId) && isValidId(monthId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(monthId) &&
+                         incoming().keys().hasAll(['userId', 'monthKey', 'totalFocusedSeconds', 'completedSessionsCount', 'consistencyPercent', 'perfectDaysCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'monthKey', 'totalFocusedSeconds', 'completedSessionsCount', 'consistencyPercent', 'perfectDaysCount', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidMonthlySummaryDoc(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(monthId) &&
+                         isValidMonthlySummaryDoc(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['monthKey', 'totalFocusedSeconds', 'completedSessionsCount', 'consistencyPercent', 'perfectDaysCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(monthId);
+      }
+    }
+  }
+}

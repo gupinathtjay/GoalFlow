@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoLocalUri": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Shared user preferences for theme, timezone, rest days, onboarding, dashboard, and Low Data Mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "timezoneId": { "type": "string" },
+        "onboardingCompleted": { "type": "boolean" },
+        "defaultDashboardTab": { "type": "string" },
+        "restDays": { "type": "array" },
+        "showWeeklySummary": { "type": "boolean" },
+        "showRecentActivity": { "type": "boolean" },
+        "lowDataMode": { "type": "boolean" },
+        "migrationVersion": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "themeMode", "timezoneId", "onboardingCompleted", "defaultDashboardTab", "restDays", "showWeeklySummary", "showRecentActivity", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Long-term goal or recurring habit supporting 6 tracking types and flexible schedules.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "iconName": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "kind": { "type": "string", "enum": ["GOAL", "HABIT"] },
+        "trackingType": { "type": "string", "enum": ["BOOLEAN", "DURATION", "QUANTITY", "NUMERIC", "PERCENTAGE", "CHECKLIST"] },
+        "dailyTarget": { "type": "number" },
+        "weeklyTarget": { "type": "number" },
+        "monthlyTarget": { "type": "number" },
+        "unit": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED", "COMPLETED"] },
+        "scheduledDays": { "type": "array" },
+        "checklistItems": { "type": "array" },
+        "sortOrder": { "type": "integer" },
+        "startDate": { "type": "string" },
+        "targetDate": { "type": "string" },
+        "starterKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "description", "category", "iconName", "colorHex", "kind", "trackingType", "dailyTarget", "unit", "priority", "status", "scheduledDays", "checklistItems", "sortOrder", "startDate", "createdAt", "updatedAt"]
+    },
+    "DailyRecord": {
+      "title": "DailyRecord",
+      "description": "Per-day goal/habit progress entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "goalId": { "type": "string" },
+        "goalTitleSnapshot": { "type": "string" },
+        "trackingType": { "type": "string", "enum": ["BOOLEAN", "DURATION", "QUANTITY", "NUMERIC", "PERCENTAGE", "CHECKLIST"] },
+        "targetValue": { "type": "number" },
+        "actualValue": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "practiceTags": { "type": "array" },
+        "checklistDoneIndices": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "goalId", "goalTitleSnapshot", "trackingType", "targetValue", "actualValue", "completed", "notes", "practiceTags", "checklistDoneIndices", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Actionable one-off task optionally linked to a goal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "goalId": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "description", "dueDate", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "YearlyPlan": {
+      "title": "YearlyPlan",
+      "description": "Dynamic year plan metadata and notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "year": { "type": "integer" },
+        "focusTheme": { "type": "string" },
+        "targetGoalsCount": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "year", "focusTheme", "targetGoalsCount", "notes", "createdAt", "updatedAt"]
+    },
+    "WeeklyPlan": {
+      "title": "WeeklyPlan",
+      "description": "Weekly focus and reflection entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weekKey": { "type": "string" },
+        "reflection": { "type": "string" },
+        "focusGoalIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "weekKey", "reflection", "focusGoalIds", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Optional user-configured goal or activity category reminder.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "goalId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "hour": { "type": "integer" },
+        "minute": { "type": "integer" },
+        "daysOfWeek": { "type": "array" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "hour", "minute", "daysOfWeek", "enabled", "createdAt", "updatedAt"]
+    },
+    "ActivityCategory": {
+      "title": "ActivityCategory",
+      "description": "Universal Activity Studio category (e.g., Study, Guitar, Reading, Writing, or custom).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "iconName": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "dailyTargetSeconds": { "type": "integer" },
+        "weeklyTargetSeconds": { "type": "integer" },
+        "monthlyTargetSeconds": { "type": "integer" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "linkedGoalId": { "type": "string" },
+        "starterKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "iconName", "colorHex", "dailyTargetSeconds", "startDate", "sortOrder", "status", "createdAt", "updatedAt"]
+    },
+    "SubActivity": {
+      "title": "SubActivity",
+      "description": "Unlimited nested sub-activity belonging to a parent ActivityCategory.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "iconName": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "targetSeconds": { "type": "integer" },
+        "notes": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "categoryId", "name", "description", "iconName", "colorHex", "targetSeconds", "notes", "sortOrder", "status", "createdAt", "updatedAt"]
+    },
+    "ActiveTimerSession": {
+      "title": "ActiveTimerSession",
+      "description": "Single globally exclusive active focus timer per user synchronized across Android and Web.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "state": { "type": "string", "enum": ["IDLE", "RUNNING", "PAUSED", "COMPLETED", "CANCELLED"] },
+        "categoryId": { "type": "string" },
+        "categoryNameSnapshot": { "type": "string" },
+        "subActivityId": { "type": "string" },
+        "subActivityNameSnapshot": { "type": "string" },
+        "targetSeconds": { "type": "integer" },
+        "startedAtMillis": { "type": "integer" },
+        "lastResumedAtMillis": { "type": "integer" },
+        "accumulatedSeconds": { "type": "integer" },
+        "notes": { "type": "string" },
+        "revision": { "type": "integer" },
+        "updatedByDevice": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "state", "categoryId", "categoryNameSnapshot", "targetSeconds", "startedAtMillis", "lastResumedAtMillis", "accumulatedSeconds", "notes", "revision", "updatedByDevice", "createdAt", "updatedAt"]
+    },
+    "ActivitySession": {
+      "title": "ActivitySession",
+      "description": "Persisted focus or manual session record preserving category and sub-activity snapshots.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryNameSnapshot": { "type": "string" },
+        "subActivityId": { "type": "string" },
+        "subActivityNameSnapshot": { "type": "string" },
+        "startMillis": { "type": "integer" },
+        "endMillis": { "type": "integer" },
+        "actualSeconds": { "type": "integer" },
+        "targetSeconds": { "type": "integer" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "CANCELLED"] },
+        "manualEntry": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "categoryId", "categoryNameSnapshot", "startMillis", "endMillis", "actualSeconds", "targetSeconds", "notes", "status", "manualEntry", "createdAt", "updatedAt"]
+    },
+    "ActivityTarget": {
+      "title": "ActivityTarget",
+      "description": "Historical effective-dated target record for an activity category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "effectiveFromDate": { "type": "string" },
+        "dailyTargetSeconds": { "type": "integer" },
+        "weeklyTargetSeconds": { "type": "integer" },
+        "monthlyTargetSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "categoryId", "effectiveFromDate", "dailyTargetSeconds", "createdAt", "updatedAt"]
+    },
+    "NavigationPreferences": {
+      "title": "NavigationPreferences",
+      "description": "Customizable primary navigation bar slots and favorite category shortcuts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "items": { "type": "array" },
+        "favoriteCategoryIds": { "type": "array" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "items", "favoriteCategoryIds", "version", "createdAt", "updatedAt"]
+    },
+    "DailySummaryDoc": {
+      "title": "DailySummaryDoc",
+      "description": "Incremental deterministic daily summary cache.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "totalFocusedSeconds": { "type": "integer" },
+        "completedSessionsCount": { "type": "integer" },
+        "goalsCompleted": { "type": "integer" },
+        "goalsPlanned": { "type": "integer" },
+        "completionPercent": { "type": "number" },
+        "perfectDay": { "type": "boolean" },
+        "categorySeconds": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "totalFocusedSeconds", "completedSessionsCount", "goalsCompleted", "goalsPlanned", "completionPercent", "perfectDay", "categorySeconds", "createdAt", "updatedAt"]
+    },
+    "WeeklySummaryDoc": {
+      "title": "WeeklySummaryDoc",
+      "description": "Incremental deterministic weekly summary cache.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weekKey": { "type": "string" },
+        "totalFocusedSeconds": { "type": "integer" },
+        "completedSessionsCount": { "type": "integer" },
+        "consistencyPercent": { "type": "number" },
+        "activeDaysCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "weekKey", "totalFocusedSeconds", "completedSessionsCount", "consistencyPercent", "activeDaysCount", "createdAt", "updatedAt"]
+    },
+    "MonthlySummaryDoc": {
+      "title": "MonthlySummaryDoc",
+      "description": "Incremental deterministic monthly summary cache.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "totalFocusedSeconds": { "type": "integer" },
+        "completedSessionsCount": { "type": "integer" },
+        "consistencyPercent": { "type": "number" },
+        "perfectDaysCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "monthKey", "totalFocusedSeconds", "completedSessionsCount", "consistencyPercent", "perfectDaysCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "User profile document" },
+    "/users/{userId}/settings/{settingId}": { "schema": "UserSettings", "description": "User preferences" },
+    "/users/{userId}/goals/{goalId}": { "schema": "Goal", "description": "User goals and habits" },
+    "/users/{userId}/dailyRecords/{recordId}": { "schema": "DailyRecord", "description": "User daily goal/habit logs" },
+    "/users/{userId}/tasks/{taskId}": { "schema": "Task", "description": "User actionable tasks" },
+    "/users/{userId}/yearlyPlans/{planId}": { "schema": "YearlyPlan", "description": "Yearly plans" },
+    "/users/{userId}/weeklyPlans/{planId}": { "schema": "WeeklyPlan", "description": "Weekly plans" },
+    "/users/{userId}/notifications/{notificationId}": { "schema": "Reminder", "description": "Scheduled reminders" },
+    "/users/{userId}/activityCategories/{categoryId}": { "schema": "ActivityCategory", "description": "Universal Activity Studio categories" },
+    "/users/{userId}/activityCategories/{categoryId}/subActivities/{subActivityId}": { "schema": "SubActivity", "description": "Nested sub-activities" },
+    "/users/{userId}/activeSession/{docId}": { "schema": "ActiveTimerSession", "description": "Exclusive cross-device focus timer state" },
+    "/users/{userId}/activitySessions/{sessionId}": { "schema": "ActivitySession", "description": "Focus and manual session history" },
+    "/users/{userId}/activityTargets/{targetId}": { "schema": "ActivityTarget", "description": "Effective-dated target history" },
+    "/users/{userId}/navigationPreferences/{preferenceId}": { "schema": "NavigationPreferences", "description": "Customizable navigation bar configuration" },
+    "/users/{userId}/dailySummaries/{dateId}": { "schema": "DailySummaryDoc", "description": "Cached daily summary" },
+    "/users/{userId}/weeklySummaries/{weekId}": { "schema": "WeeklySummaryDoc", "description": "Cached weekly summary" },
+    "/users/{userId}/monthlySummaries/{monthId}": { "schema": "MonthlySummaryDoc", "description": "Cached monthly summary" }
+  }
+}

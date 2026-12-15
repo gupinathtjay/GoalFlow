@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">GoalFlow</string>
+    <string name="tagline">Personal Productivity &amp; Habit Operating System</string>
+    <string name="demo_mode_badge">Demo Mode (Local Sample Data)</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="try_demo_mode">Try Interactive Demo Mode</string>
+    <string name="notification_channel_id">goalflow_reminders</string>
+    <string name="notification_channel_name">GoalFlow Reminders</string>
+    <string name="notification_channel_desc">Scheduled daily habit and goal practice reminders</string>
+</resources>

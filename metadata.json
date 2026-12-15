@@ -1,0 +1,6 @@
+{
+  "name": "GoalFlow",
+  "description": "Cross-device goal, habit, and productivity OS with yearly/monthly/weekly/daily planners, a 30-minute Guitar Practice tracker, analytics, and Cloud Firestore sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
